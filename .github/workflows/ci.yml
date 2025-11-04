@@ -1,0 +1,220 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+  build-and-test:
+    name: Build and Test on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-22.04, ubuntu-20.04]
+        compiler: [gcc-11, gcc-9, clang-14]
+        exclude:
+          - os: ubuntu-20.04
+            compiler: gcc-11
+          - os: ubuntu-20.04
+            compiler: clang-14
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+
+    - name: Install dependencies (Ubuntu)
+      if: runner.os == 'Linux'
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y \
+          cmake \
+          libopencv-dev \
+          lcov \
+          doxygen \
+          graphviz
+
+    - name: Setup GCC
+      if: matrix.compiler == 'gcc-11' || matrix.compiler == 'gcc-9'
+      run: |
+        if [ "${{ matrix.compiler }}" == "gcc-11" ]; then
+          sudo apt-get install -y gcc-11 g++-11
+          echo "CC=gcc-11" >> $GITHUB_ENV
+          echo "CXX=g++-11" >> $GITHUB_ENV
+        else
+          sudo apt-get install -y gcc-9 g++-9
+          echo "CC=gcc-9" >> $GITHUB_ENV
+          echo "CXX=g++-9" >> $GITHUB_ENV
+        fi
+
+    - name: Setup Clang
+      if: matrix.compiler == 'clang-14'
+      run: |
+        sudo apt-get install -y clang-14
+        echo "CC=clang-14" >> $GITHUB_ENV
+        echo "CXX=clang++-14" >> $GITHUB_ENV
+
+    - name: Configure CMake
+      run: |
+        cmake -B build \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_C_COMPILER=${{ env.CC }} \
+          -DCMAKE_CXX_COMPILER=${{ env.CXX }}
+
+    - name: Build
+      run: cmake --build build -j$(nproc)
+
+    - name: Run Tests
+      working-directory: build
+      run: ctest --output-on-failure --timeout 300
+
+  coverage:
+    name: Code Coverage
+    runs-on: ubuntu-22.04
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y \
+          cmake \
+          gcc-11 \
+          g++-11 \
+          libopencv-dev \
+          lcov
+
+    - name: Configure CMake with Coverage
+      run: |
+        cmake -B build \
+          -DCMAKE_BUILD_TYPE=Debug \
+          -DENABLE_COVERAGE=ON \
+          -DCMAKE_C_COMPILER=gcc-11 \
+          -DCMAKE_CXX_COMPILER=g++-11
+
+    - name: Build with Coverage
+      run: cmake --build build -j$(nproc)
+
+    - name: Run Tests
+      working-directory: build
+      run: ctest --output-on-failure --timeout 300
+
+    - name: Generate Coverage Report
+      working-directory: build
+      run: |
+        lcov --capture --directory . --output-file coverage.info
+        lcov --remove coverage.info '/usr/*' '*/test/*' '*/_deps/*' --output-file coverage_filtered.info
+        lcov --list coverage_filtered.info
+
+    - name: Upload Coverage to Codecov
+      uses: codecov/codecov-action@v3
+      with:
+        files: ./build/coverage_filtered.info
+        flags: unittests
+        name: codecov-umbrella
+
+  benchmarks:
+    name: Performance Benchmarks
+    runs-on: ubuntu-22.04
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y \
+          cmake \
+          gcc-11 \
+          g++-11 \
+          libopencv-dev
+
+    - name: Configure CMake
+      run: |
+        cmake -B build \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_C_COMPILER=gcc-11 \
+          -DCMAKE_CXX_COMPILER=g++-11
+
+    - name: Build Benchmarks
+      run: cmake --build build --target benchmark_comprehensive -j$(nproc)
+
+    - name: Run Comprehensive Benchmark
+      working-directory: build
+      run: ./benchmark_comprehensive
+
+  quality-gates:
+    name: Quality Gates
+    runs-on: ubuntu-22.04
+    needs: [build-and-test, coverage]
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y \
+          cmake \
+          gcc-11 \
+          g++-11 \
+          libopencv-dev \
+          lcov
+
+    - name: Configure CMake with Coverage
+      run: |
+        cmake -B build \
+          -DCMAKE_BUILD_TYPE=Debug \
+          -DENABLE_COVERAGE=ON \
+          -DCMAKE_C_COMPILER=gcc-11 \
+          -DCMAKE_CXX_COMPILER=g++-11
+
+    - name: Build and Test
+      run: |
+        cmake --build build -j$(nproc)
+        cd build && ctest --output-on-failure
+
+    - name: Check Coverage Thresholds
+      working-directory: build
+      run: |
+        lcov --capture --directory . --output-file coverage.info
+        lcov --remove coverage.info '/usr/*' '*/test/*' '*/_deps/*' --output-file coverage_filtered.info
+
+        # Extract coverage percentage
+        COVERAGE=$(lcov --summary coverage_filtered.info 2>&1 | grep "lines" | awk '{print $2}' | sed 's/%//')
+        echo "Line coverage: ${COVERAGE}%"
+
+        # Check if coverage meets threshold (80%)
+        if (( $(echo "$COVERAGE < 80" | bc -l) )); then
+          echo "ERROR: Coverage ${COVERAGE}% is below required 80%"
+          exit 1
+        fi
+
+        echo "Coverage threshold met: ${COVERAGE}% >= 80%"
+
+  documentation:
+    name: Generate Documentation
+    runs-on: ubuntu-22.04
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y doxygen graphviz
+
+    - name: Generate Doxygen Documentation
+      run: doxygen Doxyfile
+
+    - name: Upload Documentation Artifact
+      uses: actions/upload-artifact@v3
+      with:
+        name: api-documentation
+        path: docs/html/
