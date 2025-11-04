@@ -1,0 +1,48 @@
+# Doxyfile for image-filter library
+
+# Project information
+PROJECT_NAME           = "image-filter"
+PROJECT_NUMBER         = 0.1.0
+PROJECT_BRIEF          = "C++ library providing image transformation capabilities"
+
+# Input configuration
+INPUT                  = library/include/
+RECURSIVE              = YES
+FILE_PATTERNS          = *.hpp *.h
+EXCLUDE_PATTERNS       =
+
+# Output configuration
+OUTPUT_DIRECTORY       = docs/api
+GENERATE_HTML          = YES
+GENERATE_LATEX         = NO
+
+# Extraction configuration
+EXTRACT_ALL            = NO
+EXTRACT_PRIVATE        = NO
+EXTRACT_STATIC         = NO
+
+# Documentation style
+JAVADOC_AUTOBRIEF      = YES
+QT_AUTOBRIEF           = YES
+MULTILINE_CPP_IS_BRIEF = NO
+
+# Source browsing
+SOURCE_BROWSER         = YES
+INLINE_SOURCES         = NO
+STRIP_CODE_COMMENTS    = NO
+
+# Class diagrams
+HAVE_DOT               = NO
+CLASS_DIAGRAMS         = YES
+UML_LOOK               = YES
+
+# Warnings
+WARNINGS               = YES
+WARN_IF_UNDOCUMENTED   = YES
+WARN_IF_DOC_ERROR      = YES
+WARN_NO_PARAMDOC       = YES
+
+# Other settings
+ALPHABETICAL_INDEX     = YES
+COLS_IN_ALPHA_INDEX    = 5
+QUIET                  = NO
