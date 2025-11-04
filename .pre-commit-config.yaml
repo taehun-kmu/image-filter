@@ -44,3 +44,4 @@ repos:
           - build     # Build system
           - ci        # CI/CD
           - chore     # Maintenance
+          - example   # Examples
