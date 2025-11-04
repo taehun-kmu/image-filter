@@ -1,0 +1,45 @@
+# Build directories
+/build/
+/build_artifacts/
+/_deps/
+
+# CMake generated files
+CMakeCache.txt
+CMakeFiles/
+Testing/
+cmake_install.cmake
+CTestTestfile.cmake
+Makefile
+*.cmake
+
+# Generated documentation
+/docs/api/
+/docs/coverage/
+
+# Test and benchmark executables
+test_*
+benchmark_*
+
+# Build artifacts
+*.o
+*.a
+*.so
+*.dylib
+*.dll
+*.exe
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Misc
+*.bak
+tmp/
+temp/
