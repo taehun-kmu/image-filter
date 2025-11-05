@@ -1,0 +1,47 @@
+# ReadTheDocs configuration for image-filter documentation
+# Documentation: https://docs.readthedocs.io/en/stable/config-file/v2.html
+
+version: 2
+
+# Build configuration
+build:
+  os: ubuntu-22.04
+  tools:
+    python: "3.10"
+  jobs:
+    # Pre-build: Generate Doxygen XML
+    pre_build:
+      - doxygen Doxyfile
+      - echo "Doxygen XML generated"
+    # Post-build: Verify output
+    post_build:
+      - ls -la docs/sphinx/build/html/
+      - echo "Documentation build complete"
+  apt_packages:
+    - doxygen
+    - graphviz
+    - libopencv-dev
+
+# Python configuration
+python:
+  install:
+    - method: pip
+      path: docs/sphinx
+      extra_requirements:
+        - docs
+
+# Sphinx configuration
+sphinx:
+  builder: html
+  configuration: docs/sphinx/source/conf.py
+  fail_on_warning: false  # Don't fail on warnings initially
+
+# Output formats
+formats:
+  - pdf
+  - epub
+
+# Submodules (if any)
+submodules:
+  include: []
+  recursive: false
