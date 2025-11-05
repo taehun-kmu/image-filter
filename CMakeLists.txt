@@ -13,6 +13,34 @@ project(image-filter
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# Enforce minimum compiler versions for C++20 support
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+  if(CMAKE_CXX_COMPILER_VERSION VERSION_LESS "10.0")
+    message(FATAL_ERROR
+      "GCC version must be at least 10.0 for full C++20 support.\n"
+      "Current version: ${CMAKE_CXX_COMPILER_VERSION}\n"
+      "Please upgrade your compiler or use Clang 12+.")
+  endif()
+elseif(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+  if(CMAKE_CXX_COMPILER_VERSION VERSION_LESS "12.0")
+    message(FATAL_ERROR
+      "Clang version must be at least 12.0 for full C++20 support.\n"
+      "Current version: ${CMAKE_CXX_COMPILER_VERSION}\n"
+      "Please upgrade your compiler or use GCC 10+.")
+  endif()
+elseif(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
+  if(CMAKE_CXX_COMPILER_VERSION VERSION_LESS "19.29")
+    message(FATAL_ERROR
+      "MSVC version must be at least 19.29 (VS 2019 16.11) for C++20 support.\n"
+      "Current version: ${CMAKE_CXX_COMPILER_VERSION}")
+  endif()
+else()
+  message(WARNING
+    "Unknown compiler: ${CMAKE_CXX_COMPILER_ID}. "
+    "C++20 support verification skipped. "
+    "Ensure your compiler supports C++20.")
+endif()
+
 # Configure version header
 configure_file(
   "${CMAKE_CURRENT_SOURCE_DIR}/library/include/imagefilter/core/version.hpp.in"
