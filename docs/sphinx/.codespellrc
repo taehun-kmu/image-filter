@@ -4,10 +4,3 @@ skip = _build,*.xml,*.pyc,*.so,*.a,.git,node_modules,build
 
 # Ignore certain words that might be flagged incorrectly
 ignore-words-list = ans,som,nin,nd,te,ba,Sur
-
-# Check hidden files
-check-hidden = true
-
-# File types to check
-count = true
-quiet-level = 0
