@@ -1,0 +1,305 @@
+name: Documentation Build and Deploy
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+      - releases/**
+    tags:
+      - 'v*.*.*'
+  pull_request:
+    branches:
+      - main
+      - develop
+      - releases/**
+    paths:
+      - 'docs/**'
+      - 'include/**'
+      - 'Doxyfile'
+      - '.github/workflows/documentation.yml'
+
+env:
+  PYTHON_VERSION: '3.10.12'
+  DOXYGEN_VERSION: '1.9.8'
+
+jobs:
+  # Job 1: Build Documentation
+  build-docs:
+    name: Build Documentation
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # Full history for versioning
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install uv
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.cargo/bin" >> $GITHUB_PATH
+
+      - name: Install Doxygen
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y doxygen graphviz
+
+      - name: Install OpenCV (for code examples)
+        run: |
+          sudo apt-get install -y libopencv-dev
+
+      - name: Cache uv dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/uv
+          key: ${{ runner.os }}-uv-${{ hashFiles('docs/sphinx/pyproject.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-uv-
+
+      - name: Install documentation dependencies
+        working-directory: docs/sphinx
+        run: |
+          uv sync
+
+      - name: Generate Doxygen XML
+        run: |
+          doxygen Doxyfile
+          echo "Doxygen XML generated at docs/api/xml"
+
+      - name: Build Sphinx documentation
+        working-directory: docs/sphinx
+        run: |
+          uv run sphinx-build -b html source build/html
+          echo "Documentation built successfully"
+
+      - name: Check documentation coverage
+        working-directory: docs/sphinx
+        run: |
+          echo "Checking Doxygen coverage..."
+          uv run python -m coverxygen \
+            --xml-dir ../../docs/api/xml \
+            --src-dir ../../include \
+            --format json \
+            --output build/coverage.json \
+            --kind function,class,enum,namespace \
+            --scope public || echo "Coverage check completed with warnings"
+
+      - name: Upload documentation artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: documentation-${{ github.sha }}
+          path: docs/sphinx/build/html
+          retention-days: 30
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report-${{ github.sha }}
+          path: docs/sphinx/build/coverage.json
+          retention-days: 7
+
+  # Job 2: Validate Documentation Quality
+  validate-docs:
+    name: Validate Documentation
+    runs-on: ubuntu-22.04
+    needs: build-docs
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install uv
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.cargo/bin" >> $GITHUB_PATH
+
+      - name: Install dependencies
+        working-directory: docs/sphinx
+        run: |
+          uv sync
+
+      - name: Run spell check
+        working-directory: docs/sphinx
+        run: |
+          echo "Running spell check..."
+          uv run codespell source --skip='*.xml,_build,*.pyc' || echo "Spelling warnings found"
+
+      - name: Run link check
+        working-directory: docs/sphinx
+        run: |
+          echo "Running link check..."
+          uv run sphinx-build -b linkcheck source build/linkcheck || echo "Link check completed with warnings"
+
+      - name: Extract code examples
+        working-directory: docs/sphinx
+        run: |
+          echo "Extracting code examples..."
+          mkdir -p examples_temp
+          uv run python scripts/extract_examples.py source examples_temp
+
+      - name: Upload validation results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: validation-results-${{ github.sha }}
+          path: |
+            docs/sphinx/build/linkcheck/
+          retention-days: 7
+
+  # Job 3: Check for Undocumented APIs
+  check-undocumented:
+    name: Check Undocumented APIs
+    runs-on: ubuntu-22.04
+    if: github.event_name == 'pull_request'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install uv and dependencies
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.cargo/bin" >> $GITHUB_PATH
+
+      - name: Install Doxygen
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y doxygen
+
+      - name: Generate Doxygen XML
+        run: |
+          doxygen Doxyfile
+
+      - name: Install documentation dependencies
+        working-directory: docs/sphinx
+        run: |
+          uv sync
+
+      - name: Detect undocumented APIs
+        working-directory: docs/sphinx
+        run: |
+          uv run python scripts/detect_undocumented.py \
+            --xml-dir ../../docs/api/xml \
+            --format markdown \
+            --output ../../docs/undocumented.md
+
+      - name: Post PR comment
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -f docs/undocumented.md ]; then
+            # Count undocumented items
+            UNDOC_COUNT=$(grep -c "^|" docs/undocumented.md | tail -1 || echo "2")
+            UNDOC_COUNT=$((UNDOC_COUNT - 2))
+
+            if [ $UNDOC_COUNT -gt 0 ]; then
+              echo "Found $UNDOC_COUNT undocumented API members"
+              docs/sphinx/scripts/post_pr_comment.sh docs/undocumented.md || echo "Failed to post comment"
+            else
+              echo "All APIs are documented!"
+            fi
+          fi
+
+  # Job 4: Deploy to ReadTheDocs (on push to main/releases)
+  deploy-readthedocs:
+    name: Trigger ReadTheDocs Build
+    runs-on: ubuntu-22.04
+    needs: [build-docs, validate-docs]
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/releases/') || startsWith(github.ref, 'refs/tags/v'))
+
+    steps:
+      - name: Trigger ReadTheDocs webhook
+        run: |
+          echo "ReadTheDocs webhook would be triggered here"
+          echo "Configure webhook URL in repository secrets as RTD_WEBHOOK_URL"
+          # curl -X POST ${{ secrets.RTD_WEBHOOK_URL }}
+
+  # Job 5: PR Preview (create preview documentation for PRs)
+  pr-preview:
+    name: PR Documentation Preview
+    runs-on: ubuntu-22.04
+    needs: build-docs
+    if: github.event_name == 'pull_request'
+
+    steps:
+      - name: Download documentation artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: documentation-${{ github.sha }}
+          path: preview
+
+      - name: Create preview archive
+        run: |
+          cd preview
+          tar -czf ../docs-preview.tar.gz .
+
+      - name: Upload preview artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr-preview-${{ github.event.pull_request.number }}
+          path: docs-preview.tar.gz
+          retention-days: 7
+
+      - name: Comment preview link
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const prNumber = context.issue.number;
+            const runId = context.runId;
+            const repo = context.repo;
+
+            const comment = `## 📚 Documentation Preview
+
+            Documentation has been built for this PR.
+
+            **Download preview:** [docs-preview-${prNumber}](https://github.com/${repo.owner}/${repo.repo}/actions/runs/${runId})
+
+            To view locally:
+            1. Download the artifact from the Actions run
+            2. Extract: \`tar -xzf docs-preview.tar.gz\`
+            3. Open: \`index.html\` in your browser
+            `;
+
+            github.rest.issues.createComment({
+              issue_number: prNumber,
+              owner: repo.owner,
+              repo: repo.repo,
+              body: comment
+            });
+
+  # Job 6: Benchmark Integration (if benchmarks exist)
+  integrate-benchmarks:
+    name: Integrate Benchmark Results
+    runs-on: ubuntu-22.04
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+
+    steps:
+      - name: Download benchmark results from release
+        run: |
+          echo "Download benchmark results from GitHub Releases"
+          echo "This would download benchmark_results.json from the release"
+          # gh release download ${{ github.ref_name }} -p "benchmark_results.json"
+
+      - name: Integrate into documentation
+        run: |
+          echo "Integrate benchmark results into documentation"
+          echo "This would update performance documentation with latest benchmarks"
