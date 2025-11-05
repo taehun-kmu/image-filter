@@ -15,6 +15,8 @@ EXCLUDE_PATTERNS       =
 OUTPUT_DIRECTORY       = docs/api
 GENERATE_HTML          = YES
 GENERATE_LATEX         = NO
+GENERATE_XML           = YES
+XML_OUTPUT             = xml
 
 # Extraction configuration
 EXTRACT_ALL            = NO
@@ -30,6 +32,7 @@ MULTILINE_CPP_IS_BRIEF = NO
 SOURCE_BROWSER         = YES
 INLINE_SOURCES         = NO
 STRIP_CODE_COMMENTS    = NO
+VERBATIM_HEADERS       = NO
 
 # Class diagrams
 HAVE_DOT               = NO
