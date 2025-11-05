@@ -1,0 +1,2 @@
+--container-options -v /usr/local/share/ca-certificates:/usr/local/share/ca-certificates:ro -e SSL_CERT_DIR=/usr/local/share/ca-certificates
+--env RUNNER_TEMP=/tmp --rm
