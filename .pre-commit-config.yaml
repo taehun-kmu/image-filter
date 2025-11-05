@@ -45,3 +45,24 @@ repos:
           - ci        # CI/CD
           - chore     # Maintenance
           - example   # Examples
+
+  # Documentation validation hooks (custom)
+  - repo: local
+    hooks:
+      # Check for documentation warnings on modified C++ headers
+      - id: check-doc-warnings
+        name: Check Doxygen documentation warnings
+        entry: docs/sphinx/scripts/hooks/check_doc_warnings_hook.sh
+        language: script
+        files: \.(hpp|h)$
+        pass_filenames: true
+        stages: [pre-commit]
+
+      # Spell check documentation files
+      - id: codespell-docs
+        name: Spell check documentation
+        entry: bash -c 'cd docs/sphinx && uv run codespell'
+        language: system
+        files: \.(md|rst)$
+        args: ['--skip=*.xml,_build,*.pyc']
+        stages: [pre-commit]
