@@ -75,7 +75,7 @@ jobs:
 
     - name: Run Tests
       working-directory: build
-      run: ctest --output-on-failure --timeout 300
+      run: ctest -j$(nproc) --output-on-failure --timeout 300
 
   coverage:
     name: Code Coverage
@@ -108,7 +108,7 @@ jobs:
 
     - name: Run Tests
       working-directory: build
-      run: ctest --output-on-failure --timeout 300
+      run: ctest -j$(nproc) --output-on-failure --timeout 300
 
     - name: Generate Coverage Report
       working-directory: build
