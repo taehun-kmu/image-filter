@@ -62,10 +62,18 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-uv-
 
+      - name: Verify uv.lock exists
+        working-directory: docs/sphinx
+        run: |
+          if [ ! -f uv.lock ]; then
+            echo "ERROR: uv.lock not found. Run 'uv lock' to generate it."
+            exit 1
+          fi
+
       - name: Install documentation dependencies
         working-directory: docs/sphinx
         run: |
-          uv sync
+          uv sync --frozen
 
       - name: Generate Doxygen XML
         run: |
@@ -127,7 +135,7 @@ jobs:
       - name: Install dependencies
         working-directory: docs/sphinx
         run: |
-          uv sync
+          uv sync --frozen
 
       - name: Run spell check
         working-directory: docs/sphinx
@@ -189,7 +197,7 @@ jobs:
       - name: Install documentation dependencies
         working-directory: docs/sphinx
         run: |
-          uv sync
+          uv sync --frozen
 
       - name: Detect undocumented APIs
         working-directory: docs/sphinx
