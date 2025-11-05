@@ -15,6 +15,12 @@ Makefile
 # Generated documentation
 /docs/api/
 /docs/coverage/
+/docs/sphinx/build/
+/docs/sphinx/source/api/
+/docs/sphinx/source/__pycache__/
+/docs/sphinx/.venv/
+/docs/sphinx/*.egg-info/
+/docs/sphinx/examples_temp/
 
 # Test and benchmark executables
 test_*
