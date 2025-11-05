@@ -13,10 +13,18 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu-22.04, ubuntu-20.04]
-        compiler: [gcc-11, gcc-9, clang-14]
+
+        # Minimum compiler versions for C++20 support
+        # - GCC 10+: Full C++20 support
+        # - Clang 12+: Full C++20 support
+        compiler: [gcc-11, gcc-10, clang-14]
+
         exclude:
+          # GCC 11 requires manual installation on Ubuntu 20.04
           - os: ubuntu-20.04
             compiler: gcc-11
+
+          # Clang 14 not available in Ubuntu 20.04 default repos
           - os: ubuntu-20.04
             compiler: clang-14
 
@@ -36,16 +44,16 @@ jobs:
           graphviz
 
     - name: Setup GCC
-      if: matrix.compiler == 'gcc-11' || matrix.compiler == 'gcc-9'
+      if: matrix.compiler == 'gcc-11' || matrix.compiler == 'gcc-10'
       run: |
         if [ "${{ matrix.compiler }}" == "gcc-11" ]; then
           sudo apt-get install -y gcc-11 g++-11
           echo "CC=gcc-11" >> $GITHUB_ENV
           echo "CXX=g++-11" >> $GITHUB_ENV
         else
-          sudo apt-get install -y gcc-9 g++-9
-          echo "CC=gcc-9" >> $GITHUB_ENV
-          echo "CXX=g++-9" >> $GITHUB_ENV
+          sudo apt-get install -y gcc-10 g++-10
+          echo "CC=gcc-10" >> $GITHUB_ENV
+          echo "CXX=g++-10" >> $GITHUB_ENV
         fi
 
     - name: Setup Clang
@@ -214,7 +222,7 @@ jobs:
       run: doxygen Doxyfile
 
     - name: Upload Documentation Artifact
-      uses: actions/upload-artifact@v3
+      uses: actions/upload-artifact@v4
       with:
         name: api-documentation
         path: docs/html/
